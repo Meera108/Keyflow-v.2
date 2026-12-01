@@ -1,0 +1,95 @@
+{
+  "entities": {
+    "RemoteControlConfig": {
+      "title": "RemoteControlConfig",
+      "description": "Global remote version gate, kill-switch, maintenance mode, and feature toggles controlled externally via Firebase Console or verified developer admin.",
+      "type": "object",
+      "properties": {
+        "minRequiredVersionCode": {
+          "type": "integer",
+          "description": "Minimum allowed Android versionCode; older clients are immediately blocked."
+        },
+        "minRequiredVersionName": {
+          "type": "string",
+          "description": "Human-readable minimum version string (e.g. 1.2)."
+        },
+        "forceBanAll": {
+          "type": "boolean",
+          "description": "Emergency kill switch that locks all non-admin clients."
+        },
+        "maintenanceMode": {
+          "type": "boolean",
+          "description": "Temporarily pauses non-admin access during maintenance."
+        },
+        "blockedTitle": {
+          "type": "string",
+          "description": "Title displayed on the force-exit lock dialog."
+        },
+        "blockedMessage": {
+          "type": "string",
+          "description": "Message displayed to blocked users before force exit."
+        },
+        "allowFloatingBar": {
+          "type": "boolean",
+          "description": "Remote feature toggle controlling the Floating Control Bar overlay."
+        },
+        "allowBackgroundPlayback": {
+          "type": "boolean",
+          "description": "Remote feature toggle controlling Background Macro Playback."
+        },
+        "announcementBanner": {
+          "type": "string",
+          "description": "Developer broadcast message shown on Studio screen when non-empty."
+        },
+        "githubReleaseUrl": {
+          "type": "string",
+          "description": "Official GitHub Releases URL for downloading new app updates and resolving APK size in MB."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp populated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "minRequiredVersionCode",
+        "minRequiredVersionName",
+        "forceBanAll",
+        "maintenanceMode",
+        "blockedTitle",
+        "blockedMessage",
+        "allowFloatingBar",
+        "allowBackgroundPlayback",
+        "announcementBanner",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Server-provisioned admin role lookup record.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "description": "Verified admin email."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp."
+        }
+      },
+      "required": ["email", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/app_config/{configId}": {
+      "schema": { "$ref": "#/entities/RemoteControlConfig" },
+      "description": "Public non-PII remote version & feature config (canonical document ID: remote_control). Read-only for app clients; write-restricted to verified developer admin."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin role directory complementing verified email admin check."
+    }
+  }
+}

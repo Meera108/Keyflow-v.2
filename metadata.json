@@ -1,0 +1,6 @@
+{
+  "name": "KeyFlow",
+  "description": "Record your keyboard typing with exact timing and replay macros automatically across any app with live speed control.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

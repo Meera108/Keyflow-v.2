@@ -1,0 +1,126 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Verified developer admin (email + email_verified == true, or provisioned in /admins/{uid})
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'queenvaishnavi643@gmail.com' &&
+         request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidRemoteConfig(data) {
+      return data.minRequiredVersionCode is int &&
+             data.minRequiredVersionCode >= 1 &&
+             data.minRequiredVersionCode <= 100000 &&
+             data.minRequiredVersionName is string &&
+             data.minRequiredVersionName.size() >= 1 &&
+             data.minRequiredVersionName.size() <= 20 &&
+             data.forceBanAll is bool &&
+             data.maintenanceMode is bool &&
+             data.blockedTitle is string &&
+             data.blockedTitle.size() >= 1 &&
+             data.blockedTitle.size() <= 80 &&
+             data.blockedMessage is string &&
+             data.blockedMessage.size() >= 1 &&
+             data.blockedMessage.size() <= 500 &&
+             data.allowFloatingBar is bool &&
+             data.allowBackgroundPlayback is bool &&
+             data.announcementBanner is string &&
+             data.announcementBanner.size() <= 300 &&
+             (!('githubReleaseUrl' in data) ||
+              (data.githubReleaseUrl is string && data.githubReleaseUrl.size() <= 300)) &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    // 1. Global Remote Control Configuration (single non-PII document: remote_control)
+    // Allows direct get on 'remote_control' without requiring end-user login;
+    // list & all mutations strictly locked to verified admin (or Firebase Console).
+    match /app_config/{configId} {
+      allow get: if configId == 'remote_control';
+      allow list: if isAdmin();
+
+      allow create: if isAdmin() &&
+                       configId == 'remote_control' &&
+                       incoming().keys().hasAll([
+                         'minRequiredVersionCode',
+                         'minRequiredVersionName',
+                         'forceBanAll',
+                         'maintenanceMode',
+                         'blockedTitle',
+                         'blockedMessage',
+                         'allowFloatingBar',
+                         'allowBackgroundPlayback',
+                         'announcementBanner',
+                         'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'minRequiredVersionCode',
+                         'minRequiredVersionName',
+                         'forceBanAll',
+                         'maintenanceMode',
+                         'blockedTitle',
+                         'blockedMessage',
+                         'allowFloatingBar',
+                         'allowBackgroundPlayback',
+                         'announcementBanner',
+                         'githubReleaseUrl',
+                         'updatedAt'
+                       ]) &&
+                       isValidRemoteConfig(incoming());
+
+      allow update: if isAdmin() &&
+                       configId == 'remote_control' &&
+                       isValidRemoteConfig(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'minRequiredVersionCode',
+                         'minRequiredVersionName',
+                         'forceBanAll',
+                         'maintenanceMode',
+                         'blockedTitle',
+                         'blockedMessage',
+                         'allowFloatingBar',
+                         'allowBackgroundPlayback',
+                         'announcementBanner',
+                         'githubReleaseUrl',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if false;
+    }
+
+    // 2. Admins directory (read restricted to owner/admin; client writes disabled)
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+  }
+}
